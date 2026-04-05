@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Focus Timer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f10;
+      --surface: #1a1a1d;
+      --border: #2a2a2e;
+      --accent: #7c6ef7;
+      --accent-dim: #4a4280;
+      --text: #e8e8ea;
+      --text-muted: #6b6b72;
+      --done: #3a3a40;
+      --done-text: #4a4a52;
+      --danger: #e05a5a;
+      --radius: 12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 48px 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+    }
+
+    /* Duration selector */
+    .duration-picker {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 32px;
+    }
+
+    .duration-btn {
+      flex: 1;
+      padding: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .duration-btn:hover { border-color: var(--accent-dim); color: var(--text); }
+
+    .duration-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .duration-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Timer */
+    .timer-display {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .timer-time {
+      font-size: 88px;
+      font-weight: 200;
+      letter-spacing: -2px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      transition: color 0.3s;
+    }
+
+    .timer-time.urgent { color: var(--danger); }
+
+    .timer-label {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 8px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Progress bar */
+    .progress-track {
+      height: 3px;
+      background: var(--border);
+      border-radius: 99px;
+      margin-bottom: 28px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 99px;
+      width: 0%;
+      transition: width 1s linear;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 40px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 13px;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      flex: 2;
+    }
+
+    .btn-primary:hover:not(:disabled) { opacity: 0.85; }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover:not(:disabled) { color: var(--text); border-color: var(--text-muted); }
+
+    /* Tasks */
+    .tasks-section h2 {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .task-input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .task-input {
+      flex: 1;
+      padding: 11px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .task-input::placeholder { color: var(--text-muted); }
+    .task-input:focus { border-color: var(--accent-dim); }
+
+    .task-add-btn {
+      padding: 11px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--accent);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .task-add-btn:hover { background: var(--accent-dim); border-color: var(--accent); color: #fff; }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: opacity 0.2s;
+    }
+
+    .task-item.done {
+      background: var(--done);
+      border-color: var(--done);
+    }
+
+    .task-check {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 2px solid var(--border);
+      background: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+    }
+
+    .task-item.done .task-check {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .task-check svg { display: none; }
+    .task-item.done .task-check svg { display: block; }
+
+    .task-text {
+      flex: 1;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .task-item.done .task-text {
+      color: var(--done-text);
+      text-decoration: line-through;
+    }
+
+    .task-delete {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 2px 4px;
+      font-size: 16px;
+      line-height: 1;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+    }
+
+    .task-item:hover .task-delete { opacity: 1; }
+    .task-delete:hover { color: var(--danger); }
+
+    .tasks-empty {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 20px 0;
+    }
+
+    /* Done banner */
+    .done-banner {
+      display: none;
+      text-align: center;
+      padding: 16px;
+      background: #1e2a1e;
+      border: 1px solid #3a5a3a;
+      border-radius: var(--radius);
+      color: #7abf7a;
+      font-size: 15px;
+      font-weight: 500;
+      margin-bottom: 28px;
+    }
+
+    .done-banner.visible { display: block; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <div class="duration-picker">
+    <button class="duration-btn" data-min="30">30 min</button>
+    <button class="duration-btn active" data-min="60">60 min</button>
+    <button class="duration-btn" data-min="90">90 min</button>
+  </div>
+
+  <div class="timer-display">
+    <div class="timer-time" id="timerDisplay">60:00</div>
+    <div class="timer-label" id="timerLabel">Ready</div>
+  </div>
+
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <div class="done-banner" id="doneBanner">
+    Focus block complete. Great work!
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" id="startBtn">Start</button>
+    <button class="btn btn-ghost" id="resetBtn" disabled>Reset</button>
+  </div>
+
+  <div class="tasks-section">
+    <h2>Tasks for this block</h2>
+    <div class="task-input-row">
+      <input class="task-input" id="taskInput" type="text" placeholder="Add a task..." maxlength="200">
+      <button class="task-add-btn" id="taskAddBtn" title="Add task">+</button>
+    </div>
+    <div class="task-list" id="taskList">
+      <div class="tasks-empty" id="tasksEmpty">No tasks yet</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const DURATIONS = [30, 60, 90];
+  let selectedMinutes = 60;
+  let totalSeconds = selectedMinutes * 60;
+  let remainingSeconds = totalSeconds;
+  let running = false;
+  let interval = null;
+  let tasks = [];
+
+  // Elements
+  const timerDisplay = document.getElementById('timerDisplay');
+  const timerLabel = document.getElementById('timerLabel');
+  const progressFill = document.getElementById('progressFill');
+  const doneBanner = document.getElementById('doneBanner');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const taskInput = document.getElementById('taskInput');
+  const taskAddBtn = document.getElementById('taskAddBtn');
+  const taskList = document.getElementById('taskList');
+  const tasksEmpty = document.getElementById('tasksEmpty');
+  const durationBtns = document.querySelectorAll('.duration-btn');
+
+  function fmt(seconds) {
+    const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+    const s = (seconds % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function updateDisplay() {
+    timerDisplay.textContent = fmt(remainingSeconds);
+    const pct = ((totalSeconds - remainingSeconds) / totalSeconds) * 100;
+    progressFill.style.width = pct + '%';
+    timerDisplay.classList.toggle('urgent', remainingSeconds <= 300 && remainingSeconds > 0 && running);
+  }
+
+  function setLabel(text) {
+    timerLabel.textContent = text;
+  }
+
+  function tick() {
+    if (remainingSeconds <= 0) {
+      clearInterval(interval);
+      running = false;
+      startBtn.textContent = 'Start';
+      setLabel('Done');
+      doneBanner.classList.add('visible');
+      timerDisplay.classList.remove('urgent');
+      updateDisplay();
+      notifyDone();
+      return;
+    }
+    remainingSeconds--;
+    updateDisplay();
+  }
+
+  function notifyDone() {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('Focus block complete!', { body: 'Time to take a break.' });
+    }
+  }
+
+  startBtn.addEventListener('click', () => {
+    if (remainingSeconds <= 0) return;
+
+    if (running) {
+      clearInterval(interval);
+      running = false;
+      startBtn.textContent = 'Resume';
+      setLabel('Paused');
+    } else {
+      if (Notification && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+      interval = setInterval(tick, 1000);
+      running = true;
+      startBtn.textContent = 'Pause';
+      setLabel('Focusing');
+      doneBanner.classList.remove('visible');
+      resetBtn.disabled = false;
+      durationBtns.forEach(b => b.disabled = true);
+    }
+  });
+
+  resetBtn.addEventListener('click', () => {
+    clearInterval(interval);
+    running = false;
+    remainingSeconds = totalSeconds;
+    startBtn.textContent = 'Start';
+    resetBtn.disabled = true;
+    setLabel('Ready');
+    doneBanner.classList.remove('visible');
+    timerDisplay.classList.remove('urgent');
+    durationBtns.forEach(b => b.disabled = false);
+    updateDisplay();
+  });
+
+  durationBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (running) return;
+      selectedMinutes = parseInt(btn.dataset.min);
+      totalSeconds = selectedMinutes * 60;
+      remainingSeconds = totalSeconds;
+      durationBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      setLabel('Ready');
+      doneBanner.classList.remove('visible');
+      resetBtn.disabled = true;
+      updateDisplay();
+    });
+  });
+
+  // Tasks
+  function renderTasks() {
+    const items = taskList.querySelectorAll('.task-item');
+    items.forEach(i => i.remove());
+    tasksEmpty.style.display = tasks.length === 0 ? 'block' : 'none';
+
+    tasks.forEach((task, idx) => {
+      const item = document.createElement('div');
+      item.className = 'task-item' + (task.done ? ' done' : '');
+
+      const check = document.createElement('button');
+      check.className = 'task-check';
+      check.title = task.done ? 'Mark incomplete' : 'Mark complete';
+      check.innerHTML = `<svg width="11" height="9" viewBox="0 0 11 9" fill="none">
+        <path d="M1 4l3 3 6-6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+      check.addEventListener('click', () => {
+        tasks[idx].done = !tasks[idx].done;
+        renderTasks();
+      });
+
+      const text = document.createElement('span');
+      text.className = 'task-text';
+      text.textContent = task.text;
+
+      const del = document.createElement('button');
+      del.className = 'task-delete';
+      del.title = 'Remove';
+      del.textContent = '×';
+      del.addEventListener('click', () => {
+        tasks.splice(idx, 1);
+        renderTasks();
+      });
+
+      item.appendChild(check);
+      item.appendChild(text);
+      item.appendChild(del);
+      taskList.appendChild(item);
+    });
+  }
+
+  function addTask() {
+    const text = taskInput.value.trim();
+    if (!text) return;
+    tasks.push({ text, done: false });
+    taskInput.value = '';
+    renderTasks();
+    taskInput.focus();
+  }
+
+  taskAddBtn.addEventListener('click', addTask);
+  taskInput.addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+
+  // Init
+  updateDisplay();
+  renderTasks();
+</script>
+</body>
+</html>
